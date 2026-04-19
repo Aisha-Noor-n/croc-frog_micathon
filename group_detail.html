@@ -1,0 +1,384 @@
+﻿{% extends "base.html" %}
+{% block title %}{{ group.name }} â€” CashFrog{% endblock %}
+{% block extra_head %}
+<style>
+.tabs-row{display:flex;gap:4px;background:var(--surface-2);padding:4px;
+          border-radius:var(--r-sm);margin-bottom:18px;width:fit-content;}
+.gtab{padding:7px 16px;border-radius:6px;font-size:13px;font-weight:600;
+      color:var(--ink-3);cursor:pointer;border:none;background:transparent;transition:all .15s;}
+.gtab.active{background:var(--white);color:var(--ink);box-shadow:0 1px 4px rgba(0,0,0,.08);}
+
+.exp-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--border);}
+.exp-row:last-child{border-bottom:none;}
+.cat-icon{width:36px;height:36px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:17px;flex-shrink:0;}
+.cat-rent  {background:#EEF3FF;} .cat-food  {background:#FFF5E6;}
+.cat-util  {background:#F0F9F5;} .cat-travel{background:#FFF0F8;}
+.cat-other {background:#F5F5F5;}
+
+.settle-row{background:var(--white);border:1.5px solid #FDE68A;
+            background:#FFFBEB;border-radius:var(--r-md);padding:14px 16px;margin-bottom:10px;}
+.settle-row.mine{border-color:#FCA5A5;background:#FEF2F2;}
+
+.split-row{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+.split-row:last-child{margin-bottom:0;}
+.split-check{display:flex;align-items:center;gap:6px;padding:6px 10px;
+             border:1.5px solid var(--border);border-radius:20px;
+             cursor:pointer;font-size:13px;user-select:none;transition:all .12s;}
+.split-check input{margin:0;accent-color:var(--green);}
+.split-check.on{border-color:var(--green);background:var(--green-lt);}
+</style>
+{% endblock %}
+{% block content %}
+<div class="page-wrap">
+
+  <!-- Header -->
+  <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:6px;">
+    <div>
+      <a href="/groups" class="text-xs text-muted" style="display:flex;align-items:center;gap:4px;margin-bottom:6px;">
+        â† Groups
+      </a>
+      <div style="font-family:var(--font-h);font-size:22px;font-weight:800;">{{ group.name }}</div>
+      {% if group.description %}<div class="text-sm text-muted">{{ group.description }}</div>{% endif %}
+    </div>
+    {% if is_admin %}
+    <form method="POST" action="/groups/{{ group.id }}/delete" onsubmit="return confirm('Delete this group and all its data?')">
+      <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <!-- Stats strip -->
+  <div class="grid-3 mb-3" style="margin-top:14px;">
+    <div class="card" style="padding:12px 14px;text-align:center;">
+      <div class="text-xs text-muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;">Total spent</div>
+      <div style="font-family:var(--font-h);font-size:17px;font-weight:800;">{{ group.default_currency }} {{ '{:,.0f}'.format(total_exp) }}</div>
+    </div>
+    <div class="card" style="padding:12px 14px;text-align:center;">
+      <div class="text-xs text-muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;">Members</div>
+      <div style="font-family:var(--font-h);font-size:17px;font-weight:800;">{{ members|length }}</div>
+    </div>
+    <div class="card" style="padding:12px 14px;text-align:center;">
+      <div class="text-xs text-muted" style="text-transform:uppercase;letter-spacing:.04em;font-weight:600;">Debts</div>
+      <div style="font-family:var(--font-h);font-size:17px;font-weight:800;
+                  color:{% if transactions %}var(--red){% else %}var(--green-dk){% endif %};">
+        {{ transactions|length }}
+      </div>
+    </div>
+  </div>
+
+  <!-- Action buttons -->
+  <div style="display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;">
+    <button class="btn btn-green btn-sm" onclick="openSheet('exp-sheet')">+ Add expense</button>
+    <button class="btn btn-outline btn-sm" onclick="openSheet('member-sheet')">+ Add member</button>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs-row">
+    <button class="gtab active" onclick="switchTab('expenses',this)">Expenses</button>
+    <button class="gtab" onclick="switchTab('balances',this)">Balances</button>
+    <button class="gtab" onclick="switchTab('members',this)">Members</button>
+  </div>
+
+  <!-- â”€â”€ EXPENSES TAB â”€â”€ -->
+  <div id="tab-expenses">
+    {% if expenses %}
+    <!-- search -->
+    <input type="search" placeholder="Search expensesâ€¦" style="margin-bottom:12px;"
+           oninput="filterExp(this.value)">
+    <div class="card" id="exp-list">
+      {% for e in expenses %}
+      <div class="exp-row" data-text="{{ e.title|lower }}">
+        <div class="cat-icon cat-{{ e.category }}">
+          {{ {'rent':'ðŸ ','food':'ðŸ½ï¸','util':'ðŸ’¡','travel':'ðŸš—','other':'ðŸ“¦'}[e.category] }}
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div class="fw-600 text-sm" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ e.title }}</div>
+          <div class="text-xs text-muted">
+            Paid by <strong>{{ e.paid_by.full_name }}</strong> Â·
+            {{ e.splits|length }} people Â·
+            {{ e.created_at.strftime('%d %b') }}
+          </div>
+          {% if e.note %}<div class="text-xs text-muted" style="font-style:italic;">{{ e.note }}</div>{% endif %}
+        </div>
+        <div style="text-align:right;flex-shrink:0;">
+          <div style="font-family:var(--font-h);font-size:15px;font-weight:700;">{{ e.currency }} {{ '{:,.0f}'.format(e.amount) }}</div>
+          <div class="text-xs text-muted">{{ e.split_type }}</div>
+        </div>
+        {% if e.paid_by_id == user.id or is_admin %}
+        <form method="POST" action="/expenses/{{ e.id }}/delete" style="margin-left:6px;"
+              onsubmit="return confirm('Delete this expense?')">
+          <button type="submit" class="btn btn-danger btn-xs">âœ•</button>
+        </form>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="card"><div class="empty"><div class="icon">ðŸ§¾</div><div>No expenses yet. Hit "+ Add expense".</div></div></div>
+    {% endif %}
+  </div>
+
+  <!-- â”€â”€ BALANCES TAB â”€â”€ -->
+  <div id="tab-balances" style="display:none;">
+    <!-- per-member summary -->
+    <div class="card mb-3">
+      <div class="card-title mb-2">Who's paid what</div>
+      {% for ms in member_stats %}
+      <div class="flex items-center justify-between" style="padding:9px 0;border-bottom:1px solid var(--border);">
+        <div class="flex items-center gap-2">
+          <div class="avatar avatar-sm" style="background:{{ ms.user.avatar_color }};">{{ ms.user.initials }}</div>
+          <div>
+            <div class="text-sm fw-600">{{ ms.user.full_name }}</div>
+            <div class="text-xs text-muted">Paid {{ group.default_currency }} {{ '{:,.0f}'.format(ms.paid) }} Â· Owes {{ '{:,.0f}'.format(ms.owes) }}</div>
+          </div>
+        </div>
+        <span class="badge {% if ms.net > 0 %}badge-green{% elif ms.net < 0 %}badge-red{% else %}badge-gray{% endif %}">
+          {% if ms.net > 0 %}+{% endif %}{{ '{:,.0f}'.format(ms.net) }}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- simplified debts -->
+    <div class="card-title mb-2">Who pays whom</div>
+    {% if transactions %}
+      {% for t in transactions %}
+      <div class="settle-row {% if t.from_id == user.id %}mine{% endif %}">
+        <div class="flex items-center justify-between mb-2">
+          <div class="text-sm">
+            <strong>{{ t.from_name }}</strong>
+            <span class="text-muted"> pays </span>
+            <strong>{{ t.to_name }}</strong>
+          </div>
+          <div style="font-family:var(--font-h);font-size:17px;font-weight:800;
+                      color:{% if t.from_id == user.id %}var(--red){% else %}var(--ink){% endif %};">
+            {{ group.default_currency }} {{ '{:,.0f}'.format(t.amount) }}
+          </div>
+        </div>
+        {% if t.from_id == user.id %}
+        <div class="text-xs" style="color:var(--red);font-weight:600;">â¬† This is you â€” you need to pay {{ t.to_name }}</div>
+        {% elif t.to_id == user.id %}
+        <div class="text-xs" style="color:var(--green-dk);font-weight:600;">â¬‡ {{ t.from_name }} needs to pay you</div>
+        {% endif %}
+      </div>
+      {% endfor %}
+    {% else %}
+      <div class="card"><div class="empty"><div class="icon">âœ…</div><div class="fw-600" style="color:var(--green-dk);">All settled up!</div></div></div>
+    {% endif %}
+  </div>
+
+  <!-- â”€â”€ MEMBERS TAB â”€â”€ -->
+  <div id="tab-members" style="display:none;">
+    {% for m in members %}
+    <div class="card mb-2">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="avatar" style="background:{{ m.user.avatar_color }};">{{ m.user.initials }}</div>
+          <div>
+            <div class="fw-600">{{ m.user.full_name }}</div>
+            <div class="text-xs text-muted">@{{ m.user.username }}{% if m.is_admin %} Â· Admin{% endif %}</div>
+          </div>
+        </div>
+        {% if is_admin and m.user_id != user.id %}
+        <form method="POST" action="/groups/{{ group.id }}/remove_member/{{ m.user_id }}"
+              onsubmit="return confirm('Remove {{ m.user.full_name }} from this group?')">
+          <button type="submit" class="btn btn-ghost btn-xs text-muted">Remove</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- â”€â”€ Add Expense Sheet â”€â”€ -->
+<div class="overlay" id="exp-sheet">
+<div class="sheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-title">Add expense</div>
+  <form method="POST" action="/groups/{{ group.id }}/expenses/add" id="exp-form">
+    <div class="form-group">
+      <label class="lbl">Description *</label>
+      <input name="title" type="text" placeholder="e.g. July rent, Groceries, Careem to airport" required>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="lbl">Amount *</label>
+        <input name="amount" type="number" min="1" step="any" placeholder="0" required id="exp-amount">
+      </div>
+      <div class="form-group">
+        <label class="lbl">Currency</label>
+        <select name="currency">
+          <option value="{{ group.default_currency }}" selected>{{ group.default_currency }}</option>
+          {% if group.default_currency != 'PKR' %}<option value="PKR">PKR</option>{% endif %}
+          {% if group.default_currency != 'USD' %}<option value="USD">USD</option>{% endif %}
+          <option value="AED">AED</option>
+        </select>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="form-group">
+        <label class="lbl">Paid by *</label>
+        <select name="paid_by_id" required>
+          {% for m in members %}
+          <option value="{{ m.user_id }}" {% if m.user_id == user.id %}selected{% endif %}>
+            {{ m.user.full_name }}{% if m.user_id == user.id %} (you){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label class="lbl">Category</label>
+        <select name="category">
+          <option value="rent">ðŸ  Rent</option>
+          <option value="food">ðŸ½ï¸ Food</option>
+          <option value="util">ðŸ’¡ Utilities</option>
+          <option value="travel">ðŸš— Travel</option>
+          <option value="other" selected>ðŸ“¦ Other</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Split type -->
+    <div class="form-group">
+      <label class="lbl">Split type</label>
+      <select name="split_type" id="split-type-sel" onchange="onSplitTypeChange(this.value)">
+        <option value="equal">Equal â€” divide evenly</option>
+        <option value="percentage">Percentage â€” each person's % share</option>
+        <option value="exact">Exact â€” enter each person's amount</option>
+      </select>
+    </div>
+
+    <!-- Split among -->
+    <div class="form-group">
+      <div class="flex items-center justify-between mb-1">
+        <label class="lbl" style="margin:0;">Split among *</label>
+        <button type="button" class="btn btn-ghost btn-xs" onclick="selectAll()">All</button>
+      </div>
+      <div id="split-members" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+        {% for m in members %}
+        <label class="split-check on" id="sc-{{ m.user_id }}">
+          <input type="checkbox" name="split_ids" value="{{ m.user_id }}" checked
+                 onchange="onCheckChange({{ m.user_id }}, this.checked)">
+          {{ m.user.full_name.split()[0] }}
+        </label>
+        {% endfor %}
+      </div>
+
+      <!-- Dynamic inputs for percentage/exact -->
+      <div id="split-inputs" style="display:none;">
+        {% for m in members %}
+        <div class="split-row" id="si-{{ m.user_id }}">
+          <div class="text-sm fw-600" style="min-width:90px;white-space:nowrap;">{{ m.user.full_name.split()[0] }}</div>
+          <input type="number" name="pct_{{ m.user_id }}" id="pct-{{ m.user_id }}"
+                 min="0" max="100" step="any" placeholder="%" style="display:none;">
+          <input type="number" name="exact_{{ m.user_id }}" id="exact-{{ m.user_id }}"
+                 min="0" step="any" placeholder="Amount" style="display:none;">
+          <span id="si-calc-{{ m.user_id }}" class="text-xs text-muted"></span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label class="lbl">Note (optional)</label>
+      <input name="note" type="text" placeholder="e.g. covers both June and July">
+    </div>
+
+    <div class="sheet-footer">
+      <button type="button" class="btn btn-outline" onclick="closeSheet('exp-sheet')">Cancel</button>
+      <button type="submit" class="btn btn-green">Add expense</button>
+    </div>
+  </form>
+</div>
+</div>
+
+<!-- â”€â”€ Add Member Sheet â”€â”€ -->
+<div class="overlay" id="member-sheet">
+<div class="sheet">
+  <div class="sheet-handle"></div>
+  <div class="sheet-title">Add member</div>
+  <form method="POST" action="/groups/{{ group.id }}/add_member">
+    <div class="form-group">
+      <label class="lbl">Username, email, or phone number *</label>
+      <input name="identifier" type="text" placeholder="e.g. alihassan or 03001234567" required>
+      <div class="hint">The person must already have a CashFrog account.</div>
+    </div>
+    <div class="form-group">
+      <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:14px;">
+        <input type="checkbox" name="add_friend" value="1" style="width:auto;accent-color:var(--green);">
+        Also add them as a friend
+      </label>
+    </div>
+    <div class="sheet-footer">
+      <button type="button" class="btn btn-outline" onclick="closeSheet('member-sheet')">Cancel</button>
+      <button type="submit" class="btn btn-green">Add to group</button>
+    </div>
+  </form>
+</div>
+</div>
+
+{% endblock %}
+{% block extra_js %}
+<script>
+const CAT_ICONS = {rent:'ðŸ ',food:'ðŸ½ï¸',util:'ðŸ’¡',travel:'ðŸš—',other:'ðŸ“¦'};
+let checkedIds = new Set([{% for m in members %}{{ m.user_id }},{% endfor %}]);
+
+function switchTab(name, btn) {
+  ['expenses','balances','members'].forEach(t => {
+    document.getElementById(`tab-${t}`).style.display = t===name ? '' : 'none';
+  });
+  document.querySelectorAll('.gtab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function filterExp(q) {
+  document.querySelectorAll('.exp-row').forEach(r => {
+    r.style.display = r.dataset.text.includes(q.toLowerCase()) ? '' : 'none';
+  });
+}
+
+function onCheckChange(uid, checked) {
+  const el = document.getElementById(`sc-${uid}`);
+  el.classList.toggle('on', checked);
+  checked ? checkedIds.add(uid) : checkedIds.delete(uid);
+  updateSplitCalc();
+}
+
+function selectAll() {
+  document.querySelectorAll('#split-members input').forEach(cb => {
+    cb.checked = true;
+    onCheckChange(parseInt(cb.value), true);
+  });
+}
+
+function onSplitTypeChange(type) {
+  const inputDiv = document.getElementById('split-inputs');
+  if (type === 'equal') {
+    inputDiv.style.display = 'none';
+    document.querySelectorAll('[id^=pct-],[id^=exact-]').forEach(el => el.style.display='none');
+  } else {
+    inputDiv.style.display = 'block';
+    const isPct = type === 'percentage';
+    document.querySelectorAll('[id^=pct-]').forEach(el => el.style.display = isPct ? '' : 'none');
+    document.querySelectorAll('[id^=exact-]').forEach(el => el.style.display = isPct ? 'none' : '');
+  }
+  updateSplitCalc();
+}
+
+function updateSplitCalc() {
+  const type = document.getElementById('split-type-sel').value;
+  const amt  = parseFloat(document.getElementById('exp-amount').value) || 0;
+  if (type === 'equal' && checkedIds.size > 0) {
+    const share = (amt / checkedIds.size).toFixed(0);
+    document.querySelectorAll('[id^=si-calc-]').forEach(el => {
+      const uid = parseInt(el.id.split('-')[2]);
+      el.textContent = checkedIds.has(uid) ? `= PKR ${share}` : '';
+    });
+  }
+}
+
+document.getElementById('exp-amount').addEventListener('input', updateSplitCalc);
+</script>
+{% endblock %}
+

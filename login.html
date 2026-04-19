@@ -1,0 +1,48 @@
+﻿{% extends "base.html" %}
+{% block title %}Sign In - CashFrog{% endblock %}
+{% block extra_head %}
+<style>
+body{background:var(--surface);padding:20px;}
+.topnav,.bottomtabs{display:none;}
+.auth-wrap{width:100%;max-width:460px;margin:0 auto;}
+.auth-logo{font-family:var(--font-h);font-size:24px;font-weight:800;display:flex;align-items:center;gap:8px;margin-bottom:24px;}
+.auth-logo-dot{width:9px;height:9px;border-radius:50%;background:var(--green);}
+.auth-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r-lg);padding:26px;}
+.auth-title{font-family:var(--font-h);font-size:19px;font-weight:800;margin-bottom:4px;}
+.auth-sub{font-size:13px;color:var(--ink-3);margin-bottom:20px;}
+</style>
+{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-logo"><div class="auth-logo-dot"></div>CashFrog</div>
+
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in msgs %}
+  <div class="flash flash-{{ cat }}">{{ msg }}</div>
+  {% endfor %}
+  {% endwith %}
+
+  <div class="auth-card">
+    <div class="auth-title">Welcome back</div>
+    <div class="auth-sub">Sign in with your username or email.</div>
+
+    <form method="POST" action="/login">
+      <div class="form-group">
+        <label class="lbl">Username or email</label>
+        <input name="identifier" type="text" placeholder="Enter username or email" required autofocus>
+      </div>
+      <div class="form-group">
+        <label class="lbl">Password</label>
+        <input name="password" type="password" placeholder="Enter password" required>
+      </div>
+      <button type="submit" class="btn btn-green btn-full mt-2">Sign In</button>
+    </form>
+
+    <hr class="div">
+    <div style="text-align:center;font-size:13px;color:var(--ink-3);">
+      New here? <a href="/register" style="color:var(--green);font-weight:600;">Create account -></a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+

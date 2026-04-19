@@ -1,0 +1,139 @@
+﻿{% extends "base.html" %}
+{% block title %}Home â€” CashFrog{% endblock %}
+{% block content %}
+<div class="page-wrap">
+
+  <!-- Greeting -->
+  <div style="margin-bottom:18px;">
+    <div style="font-family:var(--font-h);font-size:22px;font-weight:800;">
+      Hey, {{ user.full_name.split()[0] }} ðŸ‘‹
+    </div>
+    <div class="text-sm text-muted">Here's your balance overview.</div>
+  </div>
+
+  <!-- Overall balance card -->
+  {% set net = total_owed - total_i_owe %}
+  <div class="card mb-3" style="background:{% if net > 0 %}var(--green-lt){% elif net < 0 %}var(--red-lt){% else %}var(--white){% endif %};border-color:{% if net > 0 %}#A7F3D0{% elif net < 0 %}#FCA5A5{% else %}var(--border){% endif %};">
+    <div class="text-xs text-muted mb-1" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600;">Overall balance</div>
+    <div style="font-family:var(--font-h);font-size:32px;font-weight:800;
+                color:{% if net > 0 %}var(--green-dk){% elif net < 0 %}var(--red){% else %}var(--ink-3){% endif %};">
+      {% if net > 0 %}+{% elif net < 0 %}-{% endif %}PKR {{ '{:,.0f}'.format(net|abs) }}
+    </div>
+    <div class="text-sm text-muted mt-1">
+      {% if net > 0 %}You're owed more than you owe â€” nice.
+      {% elif net < 0 %}You owe more than you're owed. Time to settle.
+      {% else %}All balanced. âœ“{% endif %}
+    </div>
+  </div>
+
+  <!-- Owed to you -->
+  <div class="card mb-3">
+    <div class="flex items-center justify-between" style="cursor:pointer;" onclick="toggle('owed-detail')">
+      <div>
+        <div class="text-xs text-muted" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600;">You are owed</div>
+        <div style="font-family:var(--font-h);font-size:20px;font-weight:700;" class="amt-positive">
+          PKR {{ '{:,.0f}'.format(total_owed) }}
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="badge badge-green">{{ owed_to_me|length }} people</span>
+        <span id="owed-arrow" style="color:var(--ink-3);font-size:18px;">â€º</span>
+      </div>
+    </div>
+    <div id="owed-detail" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
+      {% if owed_to_me %}
+        {% for uid, amt in owed_to_me.items() %}
+        {% set other = user_map[uid] %}
+        <div class="flex items-center justify-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
+          <div class="flex items-center gap-2">
+            <div class="avatar avatar-sm" style="background:{{ other.avatar_color }};">{{ other.initials }}</div>
+            <div class="text-sm fw-600">{{ other.full_name }}</div>
+          </div>
+          <div class="amt-positive text-sm">+ PKR {{ '{:,.0f}'.format(amt) }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty" style="padding:16px;"><div>Nobody owes you right now.</div></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- You owe -->
+  <div class="card mb-3">
+    <div class="flex items-center justify-between" style="cursor:pointer;" onclick="toggle('iowe-detail')">
+      <div>
+        <div class="text-xs text-muted" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600;">You owe</div>
+        <div style="font-family:var(--font-h);font-size:20px;font-weight:700;" class="{% if total_i_owe > 0 %}amt-negative{% else %}amt-zero{% endif %}">
+          PKR {{ '{:,.0f}'.format(total_i_owe) }}
+        </div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="badge {% if i_owe %}badge-red{% else %}badge-gray{% endif %}">{{ i_owe|length }} people</span>
+        <span id="iowe-arrow" style="color:var(--ink-3);font-size:18px;">â€º</span>
+      </div>
+    </div>
+    <div id="iowe-detail" style="display:none;margin-top:12px;border-top:1px solid var(--border);padding-top:12px;">
+      {% if i_owe %}
+        {% for uid, amt in i_owe.items() %}
+        {% set other = user_map[uid] %}
+        <div class="flex items-center justify-between" style="padding:8px 0;border-bottom:1px solid var(--border);">
+          <div class="flex items-center gap-2">
+            <div class="avatar avatar-sm" style="background:{{ other.avatar_color }};">{{ other.initials }}</div>
+            <div>
+              <div class="text-sm fw-600">{{ other.full_name }}</div>
+              <div class="text-xs text-muted">@{{ other.username }}</div>
+            </div>
+          </div>
+          <div class="amt-negative text-sm">- PKR {{ '{:,.0f}'.format(amt|abs) }}</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty" style="padding:16px;"><div>You don't owe anyone right now. âœ“</div></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Activity feed -->
+  <div style="margin-top:22px;">
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <div class="section-title">Recent activity</div>
+      <input type="search" id="activity-search" placeholder="Search activityâ€¦"
+             style="width:160px;padding:6px 10px;font-size:12px;" oninput="filterActivity(this.value)">
+    </div>
+    <div id="activity-feed">
+      {% if activities %}
+        {% for a in activities %}
+        <div class="activity-item flex items-center gap-2" style="padding:10px 0;border-bottom:1px solid var(--border);"
+             data-text="{{ a.description|lower }}">
+          <div style="width:8px;height:8px;border-radius:50%;background:var(--green);flex-shrink:0;margin-top:6px;"></div>
+          <div>
+            <div class="text-sm">{{ a.description }}</div>
+            <div class="text-xs text-muted">{{ a.created_at.strftime('%d %b %Y, %H:%M') }}</div>
+          </div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="empty"><div class="icon">ðŸ“‹</div><div>No activity yet. Create a group to get started.</div></div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function toggle(id) {
+  const el = document.getElementById(id);
+  const open = el.style.display !== 'none';
+  el.style.display = open ? 'none' : 'block';
+  const arrowId = id === 'owed-detail' ? 'owed-arrow' : 'iowe-arrow';
+  document.getElementById(arrowId).textContent = open ? 'â€º' : 'âŒ„';
+}
+
+function filterActivity(q) {
+  document.querySelectorAll('.activity-item').forEach(el => {
+    el.style.display = el.dataset.text.includes(q.toLowerCase()) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}
+

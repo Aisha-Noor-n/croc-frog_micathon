@@ -1,0 +1,139 @@
+﻿{% extends "base.html" %}
+{% block title %}Create Account â€” CashFrog{% endblock %}
+{% block extra_head %}
+<style>
+body{background:var(--surface);padding:20px;}
+.topnav,.bottomtabs{display:none;}
+.auth-wrap{width:100%;max-width:520px;margin:0 auto;}
+.auth-logo{font-family:var(--font-h);font-size:24px;font-weight:800;display:flex;align-items:center;gap:8px;margin-bottom:24px;}
+.auth-logo-dot{width:9px;height:9px;border-radius:50%;background:var(--green);}
+.auth-card{background:var(--white);border:1px solid var(--border);border-radius:var(--r-lg);padding:26px;}
+.auth-title{font-family:var(--font-h);font-size:19px;font-weight:800;margin-bottom:4px;}
+.auth-sub{font-size:13px;color:var(--ink-3);margin-bottom:20px;}
+.section-sep{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;
+             color:var(--ink-3);margin:18px 0 12px;padding-bottom:6px;border-bottom:1px solid var(--border);}
+.un-feedback{font-size:12px;margin-top:4px;}
+.un-ok  {color:var(--green-dk);}
+.un-taken{color:var(--red);}
+</style>
+{% endblock %}
+{% block content %}
+<div class="auth-wrap">
+  <div class="auth-logo"><div class="auth-logo-dot"></div>CashFrog</div>
+  {% with msgs = get_flashed_messages(with_categories=true) %}
+  {% for cat, msg in msgs %}
+  <div class="flash flash-{{ cat }}">{{ msg }}</div>
+  {% endfor %}
+  {% endwith %}
+  <div class="auth-card">
+    <div class="auth-title">Create your account</div>
+    <div class="auth-sub">Fill in your details. Payment info is stored locally â€” not used to move money.</div>
+    <form method="POST" action="/register" id="reg-form">
+
+      <div class="section-sep">Account info</div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="lbl">Full name *</label>
+          <input name="full_name" type="text" value="{{ form.get('full_name','') }}" placeholder="Ali Hassan" required>
+        </div>
+        <div class="form-group">
+          <label class="lbl">Username *</label>
+          <input name="username" id="un-input" type="text" value="{{ form.get('username','') }}" placeholder="alihassan" required autocomplete="off">
+          <div class="un-feedback" id="un-feedback"></div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="lbl">Email *</label>
+          <input name="email" type="email" value="{{ form.get('email','') }}" placeholder="ali@example.com" required>
+        </div>
+        <div class="form-group">
+          <label class="lbl">Phone number *</label>
+          <input name="phone" id="phone-input" type="tel" value="{{ form.get('phone','') }}" placeholder="03XX-XXXXXXX" required>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="lbl">Password *</label>
+          <input name="password" type="password" placeholder="Min 8 characters" required>
+        </div>
+        <div class="form-group">
+          <label class="lbl">Confirm password *</label>
+          <input name="confirm_password" type="password" placeholder="Repeat password" required>
+        </div>
+      </div>
+
+      <div class="section-sep">Payment details <span style="font-weight:400;text-transform:none;letter-spacing:0;">(for display only â€” so friends know where to pay you)</span></div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="lbl">JazzCash number *</label>
+          <input name="jazzcash" id="jazzcash-input" type="tel" value="{{ form.get('jazzcash','') }}" placeholder="Defaults to phone number">
+          <div class="hint">Required. Defaults to your phone number.</div>
+        </div>
+        <div class="form-group">
+          <label class="lbl">Easypaisa (optional)</label>
+          <input name="easypaisa" type="tel" value="{{ form.get('easypaisa','') }}" placeholder="03XX-XXXXXXX">
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="lbl">Raast ID (optional)</label>
+          <input name="raast_id" type="tel" value="{{ form.get('raast_id','') }}" placeholder="Usually your phone number">
+        </div>
+        <div class="form-group">
+          <label class="lbl">Bank name (optional)</label>
+          <input name="bank_name" type="text" value="{{ form.get('bank_name','') }}" placeholder="e.g. HBL, Meezan">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="lbl">IBAN (optional)</label>
+        <input name="iban" type="text" value="{{ form.get('iban','') }}" placeholder="PK36XXXX0000001123456702">
+      </div>
+
+      <div class="section-sep">Preferences</div>
+      <div class="form-group">
+        <label class="lbl">Default currency</label>
+        <select name="default_currency">
+          <option value="PKR" {% if form.get('default_currency','PKR')=='PKR' %}selected{% endif %}>PKR â€” Pakistani Rupee</option>
+          <option value="USD" {% if form.get('default_currency')=='USD' %}selected{% endif %}>USD â€” US Dollar</option>
+          <option value="AED" {% if form.get('default_currency')=='AED' %}selected{% endif %}>AED â€” UAE Dirham</option>
+          <option value="GBP" {% if form.get('default_currency')=='GBP' %}selected{% endif %}>GBP â€” British Pound</option>
+        </select>
+      </div>
+
+      <button type="submit" class="btn btn-green btn-full mt-2" id="submit-btn">Create Account</button>
+    </form>
+    <hr class="div">
+    <div style="text-align:center;font-size:13px;color:var(--ink-3);">
+      Already have an account? <a href="/login" style="color:var(--green);font-weight:600;">Sign in â†’</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+// Auto-fill JazzCash from phone
+document.getElementById('phone-input').addEventListener('input', function() {
+  const jz = document.getElementById('jazzcash-input');
+  if (!jz.value) jz.value = this.value;
+});
+
+// Real-time username availability check
+let unTimer;
+document.getElementById('un-input').addEventListener('input', function() {
+  clearTimeout(unTimer);
+  const fb = document.getElementById('un-feedback');
+  const val = this.value.trim();
+  if (val.length < 3) { fb.innerHTML = ''; return; }
+  fb.innerHTML = '<span style="color:var(--ink-3)">Checkingâ€¦</span>';
+  unTimer = setTimeout(async () => {
+    const r = await fetch(`/api/check_username?username=${encodeURIComponent(val)}`);
+    const d = await r.json();
+    fb.innerHTML = d.taken
+      ? '<span class="un-taken">âœ— Already taken</span>'
+      : '<span class="un-ok">âœ“ Available</span>';
+  }, 400);
+});
+</script>
+{% endblock %}
+
